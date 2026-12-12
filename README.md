@@ -5,6 +5,8 @@ collected from employer career sites and 200+ applicant tracking systems.
 
 Full setup and filter docs: [jobo.world/docs/connectors/n8n](https://jobo.world/docs/connectors/n8n).
 
+Three-minute walkthrough, from install to a published workflow: [youtu.be/rvhYpxUqDkQ](https://youtu.be/rvhYpxUqDkQ).
+
 ## Nodes
 
 **Jobo** — Job (Search, Get, Get Many/Feed, Get Expired), Company (Get), Hiring Signal (Get Many, Get Many

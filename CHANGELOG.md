@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.1
+
+No change to the nodes.
+
+### Docs
+
+- The README links a three-minute walkthrough video, from installing the package to a published workflow.
+
 ## 0.7.0
 
 Requires `@jobo-ai/connector-core` 0.8.0 (inlined at build time), and an API that has the stored order of
