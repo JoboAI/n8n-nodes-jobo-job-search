@@ -31,6 +31,18 @@ const never: Handler = () => {
 const pollState = (staticData: Record<string, unknown>) => staticData.joboPollState as PollState | undefined;
 
 describe("Jobo Trigger: manual run", () => {
+  it("accepts a query or a picked location alone as the narrowing filter", async () => {
+    const handler = () => ({ body: searchPage({ jobs: [job("a")], page: 1, pageSize: 25, total: 1 }) });
+    const query = await tick({ mode: "manual", params: { filters: { q: "nurse" } }, handler });
+    expect(query.requests[0]?.body?.queries).toEqual(["nurse"]);
+    const location = await tick({
+      mode: "manual",
+      params: { locationFilter: { place: { location: { mode: "list", value: "Berlin" } } } },
+      handler,
+    });
+    expect(location.requests[0]?.body?.locations).toEqual(["Berlin"]);
+  });
+
   it("returns a recent sample, newest first, and saves nothing", async () => {
     const { requests, result, staticData } = await tick({
       mode: "manual",
@@ -77,11 +89,15 @@ describe("Jobo Trigger: production polls", () => {
     expect(pollState(staticData)).toBeUndefined();
   });
 
-  it("skips a tick that arrives before the minimum interval", async () => {
+  it.each([
+    { elapsed: 30, interval: {} },
+    { elapsed: 90, interval: { minIntervalMinutes: 360 } },
+    { elapsed: 90, interval: { minIntervalMinutes: 15, pollingOptions: { minIntervalMinutes: 360 } } },
+  ])("skips a tick after $elapsed minutes with settings $interval", async ({ elapsed, interval }) => {
     const state: PollState = { watermark: WATERMARK, seenIds: [] };
-    const lastPolled = new Date(Date.now() - 60_000).toISOString();
+    const lastPolled = new Date(Date.now() - elapsed * 60_000).toISOString();
     const { requests, result, staticData, logged } = await tick({
-      params: { ...FILTERS, minIntervalMinutes: 60 },
+      params: { ...FILTERS, ...interval },
       handler: never,
       staticData: { joboPollState: state, joboLastPolledAt: lastPolled },
     });

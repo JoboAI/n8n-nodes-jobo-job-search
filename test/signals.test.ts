@@ -127,6 +127,18 @@ describe("Hiring Signal → Get Many", () => {
     expect(byDefault.requests[0]?.query.get("sort")).toBeNull();
   });
 
+  it.each([GET_MANY, FOR_COMPANY])("uses Options for $operation sort before a saved top-level sort", async (operation) => {
+    const params = { ...operation, returnAll: false, limit: 1 };
+    const { requests } = await run(
+      [
+        { ...params, options: { signalSort: "created_asc" } },
+        { ...params, signalSort: "created_asc", options: { signalSort: "detected_desc" } },
+      ],
+      signalsApi(1),
+    );
+    expect(requests.map((r) => r.query.get("sort"))).toEqual(["created_asc", null]);
+  });
+
   it("stops when has_more is false, without a warning", async () => {
     const { requests, out, logged } = await run([{ ...GET_MANY, returnAll: true }], signalsApi(230));
 

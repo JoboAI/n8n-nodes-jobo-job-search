@@ -15,10 +15,12 @@ import {
   JoboApiError,
   JoboError,
   JoboTransportError,
+  SIGNAL_DEFAULT_SORT,
   SIGNAL_MAX_LIMIT,
   toJobSearchBody,
   type HiringSignalListResponse,
   type JobFeedParams,
+  type SignalSort,
 } from "@jobo-ai/connector-core";
 
 import { joboClient } from "./transport";
@@ -30,6 +32,8 @@ import {
   feedExcludeOptions,
   feedFilterOptions,
   feedOutputOptions,
+  legacyField,
+  locationFilter,
   occupationFilter,
   searchExcludeOptions,
   searchFilterOptions,
@@ -42,6 +46,7 @@ import {
   buildSearchFilters,
   buildSignalFilters,
   includeFields,
+  searchInputs,
   signalCompanyId,
 } from "./params";
 import { SIGNAL_RETURN_ALL_MAX, signalApiError, signalItem } from "./signals";
@@ -79,6 +84,7 @@ export function nextSearchPage(offset: number, wanted: number): { page: number; 
 }
 
 const SEARCH = { resource: ["job"], operation: ["search"] };
+const EXPIRED = { resource: ["job"], operation: ["expired"] };
 const FEED = { resource: ["job"], operation: ["feed"] };
 const SEARCH_OR_FEED = { resource: ["job"], operation: ["search", "feed"] };
 const SIGNALS = { resource: ["hiringSignal"], operation: ["getAll"] };
@@ -177,46 +183,8 @@ export class Jobo implements INodeType {
         description: "The job's Jobo ID (a GUID), as returned by Search or Get Many",
         displayOptions: { show: { resource: ["job"], operation: ["get"] } },
       },
-      {
-        displayName: "Query",
-        name: "q",
-        type: "string",
-        default: "",
-        placeholder: "e.g. senior rust engineer",
-        description:
-          'Free-text search across job title and, unless Search Descriptions is off, the summary and skills. Wrap a phrase in double quotes for an exact title match; prefix a word with "-" to exclude it (e.g. "data engineer -senior").',
-        hint: "Billed per job returned beyond any included jobs — narrow filters to control usage.",
-        displayOptions: { show: SEARCH },
-      },
-      // Location lives OUTSIDE the Filters collection deliberately: a
-      // resourceLocator rendered inside a `collection` displays inconsistently
-      // across n8n versions (the locator's mode dropdown collides with the
-      // collection chrome), so it is promoted to a top-level optional field
-      // for the search operation instead.
-      {
-        displayName: "Location",
-        name: "location",
-        type: "resourceLocator",
-        default: { mode: "list", value: "" },
-        description:
-          'Only jobs in this location: a city, region or country such as "Berlin, Germany", "California" or "United States". Leave empty to search everywhere.',
-        displayOptions: { show: SEARCH },
-        modes: [
-          {
-            displayName: "From List",
-            name: "list",
-            type: "list",
-            placeholder: "Search for a city or region…",
-            typeOptions: { searchListMethod: "searchLocations", searchable: true },
-          },
-          {
-            displayName: "By Name",
-            name: "name",
-            type: "string",
-            placeholder: 'e.g. "Berlin, Germany" or "Remote"',
-          },
-        ],
-      },
+      legacyField("q", "", SEARCH),
+      legacyField("location", { mode: "list", value: "" }, SEARCH),
       {
         displayName: "Return All",
         name: "returnAll",
@@ -225,7 +193,7 @@ export class Jobo implements INodeType {
         // The description is fixed wording under n8n's lint, so the depth
         // limit goes in the hint.
         description: "Whether to return all results or only up to a given limit",
-        hint: "Billed per job returned beyond any included jobs — narrow filters to control usage. Search reaches at most the first 100,000 matches; Get Many (Feed) has no such limit.",
+        hint: "Billed per job beyond your allowance. Search covers the first 100,000 matches. Get Many (Feed) has no such cap.",
         displayOptions: { show: SEARCH_OR_FEED },
       },
       {
@@ -270,6 +238,7 @@ export class Jobo implements INodeType {
         displayOptions: { show: FEED },
         options: feedFilterOptions(),
       },
+      locationFilter(SEARCH),
       companyFilter(SEARCH_OR_FEED),
       occupationFilter(SEARCH_OR_FEED),
       {
@@ -310,13 +279,23 @@ export class Jobo implements INodeType {
         displayOptions: { show: FEED },
         options: feedOutputOptions(),
       },
+      legacyField("expiredSince", "", EXPIRED),
       {
-        displayName: "Expired Since",
-        name: "expiredSince",
-        type: "dateTime",
-        default: "",
-        description: "Defaults to 24 hours ago. Cannot be more than 7 days in the past.",
-        displayOptions: { show: { resource: ["job"], operation: ["expired"] } },
+        displayName: "Options",
+        name: "options",
+        type: "collection",
+        placeholder: "Add Option",
+        default: {},
+        displayOptions: { show: EXPIRED },
+        options: [
+          {
+            displayName: "Expired Since",
+            name: "expiredSince",
+            type: "dateTime",
+            default: "",
+            description: "Defaults to 24 hours ago. Cannot be more than 7 days in the past.",
+          },
+        ],
       },
 
       // ── Company ────────────────────────────────────────────────────────
@@ -385,7 +364,7 @@ export class Jobo implements INodeType {
         description: "Whether to return all results or only up to a given limit",
         // The description is fixed wording under n8n's lint, so the bill and
         // the ceiling go in the hint.
-        hint: `Every signal returned is billed, at ten times the price of a job, and a signal read again is billed again. Return All stops at ${SIGNAL_RETURN_ALL_MAX.toLocaleString("en-US")} signals.`,
+        hint: `Each signal costs 10 times the job rate per read, including repeats. Return All stops at ${SIGNAL_RETURN_ALL_MAX.toLocaleString("en-US")} signals.`,
         displayOptions: { show: ANY_SIGNALS },
       },
       {
@@ -398,26 +377,36 @@ export class Jobo implements INodeType {
         hint: "Every signal returned is billed, at ten times the price of a job.",
         displayOptions: { show: { ...ANY_SIGNALS, returnAll: [false] } },
       },
+      legacyField("signalSort", SIGNAL_DEFAULT_SORT, ANY_SIGNALS),
       {
-        displayName: "Sort",
-        name: "signalSort",
-        type: "options",
+        displayName: "Options",
+        name: "options",
+        type: "collection",
+        placeholder: "Add Option",
+        default: {},
+        displayOptions: { show: ANY_SIGNALS },
         options: [
           {
-            name: "Detected (Newest Day First)",
-            value: "detected_desc",
-            description: "The most recent detection day first",
-          },
-          {
-            name: "Stored (Oldest First)",
-            value: "created_asc",
-            description:
-              "The order Jobo stored the signals in. With Created After set to the Created At of the last signal you read, the next run continues exactly where that one stopped.",
+            displayName: "Sort",
+            name: "signalSort",
+            type: "options",
+            options: [
+              {
+                name: "Detected (Newest Day First)",
+                value: "detected_desc",
+                description: "The most recent detection day first",
+              },
+              {
+                name: "Stored (Oldest First)",
+                value: "created_asc",
+                description:
+                  "The order Jobo stored the signals in. With Created After set to the Created At of the last signal you read, the next run continues exactly where that one stopped.",
+              },
+            ],
+            default: SIGNAL_DEFAULT_SORT,
+            description: "The order the signals come back in",
           },
         ],
-        default: "detected_desc",
-        description: "The order the signals come back in",
-        displayOptions: { show: ANY_SIGNALS },
       },
       ...signalFilterCollections(SIGNALS),
       ...signalFilterCollections(COMPANY_SIGNALS, COMPANY_SIGNAL_FILTER_KEYS),
@@ -470,12 +459,7 @@ export class Jobo implements INodeType {
           const limit = returnAll ? Number.POSITIVE_INFINITY : (this.getNodeParameter("limit", i) as number);
           const options = this.getNodeParameter("options", i, {}) as Record<string, unknown>;
           const filters = buildSearchFilters({
-            q: this.getNodeParameter("q", i, ""),
-            location: this.getNodeParameter("location", i, ""),
-            filters: this.getNodeParameter("filters", i, {}) as Record<string, unknown>,
-            exclude: this.getNodeParameter("exclude", i, {}) as Record<string, unknown>,
-            companyFilter: this.getNodeParameter("companyFilter", i, {}),
-            occupationFilter: this.getNodeParameter("occupationFilter", i, {}),
+            ...searchInputs((name, fallback) => this.getNodeParameter(name, i, fallback)),
             options,
           });
           const fields = includeFields(options);
@@ -559,7 +543,8 @@ export class Jobo implements INodeType {
           // truncated list leaves closed jobs live downstream. It is free, so
           // there is no bill to cap — and no Return All toggle, whose required
           // default of off would cut existing workflows to a 50-item Limit.
-          const expiredSince = this.getNodeParameter("expiredSince", i, "") as string;
+          const options = this.getNodeParameter("options", i, {}) as { expiredSince?: string };
+          const expiredSince = options.expiredSince ?? (this.getNodeParameter("expiredSince", i, "") as string);
           let cursor: string | undefined;
           for (;;) {
             // The largest page the endpoint allows: it is free of credits but
@@ -596,7 +581,8 @@ export class Jobo implements INodeType {
 
           // A cursor continues the order it was issued under, so every page
           // of one read carries the same sort.
-          const sort = this.getNodeParameter("signalSort", i, "detected_desc") as "detected_desc" | "created_asc";
+          const options = this.getNodeParameter("options", i, {}) as { signalSort?: SignalSort };
+          const sort = options.signalSort ?? (this.getNodeParameter("signalSort", i, SIGNAL_DEFAULT_SORT) as SignalSort);
 
           // Every signal returned is billed, so each page asks for no more
           // than is still wanted, up to the API's 200.

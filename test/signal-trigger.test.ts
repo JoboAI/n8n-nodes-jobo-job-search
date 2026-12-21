@@ -123,11 +123,15 @@ describe("Jobo Hiring Signal Trigger: production polls", () => {
     expect((error as Error).message).toMatch(/cannot be used in Industries/);
   });
 
-  it("skips a tick that arrives before the minimum interval", async () => {
+  it.each([
+    { elapsed: 30, interval: {} },
+    { elapsed: 90, interval: { minIntervalMinutes: 360 } },
+    { elapsed: 90, interval: { minIntervalMinutes: 15, pollingOptions: { minIntervalMinutes: 360 } } },
+  ])("skips a tick after $elapsed minutes with settings $interval", async ({ elapsed, interval }) => {
     const state: SignalPollState = { watermark: WATERMARK };
-    const lastPolled = new Date(Date.now() - 60_000).toISOString();
+    const lastPolled = new Date(Date.now() - elapsed * 60_000).toISOString();
     const { requests, result, staticData, logged } = await tick({
-      params: { ...FILTERS, minIntervalMinutes: 60 },
+      params: { ...FILTERS, ...interval },
       handler: never,
       staticData: { joboSignalPollState: state, joboLastPolledAt: lastPolled },
     });
@@ -176,7 +180,7 @@ describe("Jobo Hiring Signal Trigger: production polls", () => {
     // Ten signals of one batch, a microsecond apart.
     const page = Array.from({ length: 10 }, (_, n) => signal(`s${n}`, { created_at: `2026-11-23T10:05:00.00000${n}Z` }));
     const first = await tick({
-      params: { ...FILTERS, maxSignalsPerPoll: 10 },
+      params: { ...FILTERS, maxSignalsPerPoll: 50, pollingOptions: { maxSignalsPerPoll: 10 } },
       staticData: { joboSignalPollState: { watermark: WATERMARK } },
       handler: () => ({ body: signalPage(page, "c1") }),
     });
@@ -196,6 +200,7 @@ describe("Jobo Hiring Signal Trigger: production polls", () => {
       staticData: { joboSignalPollState: carried },
       handler: () => ({ body: signalPage([signal("s10", { created_at: "2026-11-23T10:05:00.00001Z" })]) }),
     });
+    expect(second.requests[0]?.query.get("limit")).toBe("10");
     expect(second.requests[0]?.query.get("cursor")).toBe("c1");
     expect(second.requests[0]?.query.get("created_after")).toBe(WATERMARK);
     expect(second.requests[0]?.query.get("sort")).toBe("created_asc");
@@ -226,7 +231,7 @@ describe("Jobo Hiring Signal Trigger: production polls", () => {
   it("reads at most five pages of 200 in one poll, however high Max Signals per Poll is set", async () => {
     let served = 0;
     const { requests, result } = await tick({
-      params: { ...FILTERS, maxSignalsPerPoll: 50_000 },
+      params: { ...FILTERS, pollingOptions: { maxSignalsPerPoll: 50_000 } },
       staticData: { joboSignalPollState: { watermark: WATERMARK } },
       handler: (req) => {
         const limit = Number(req.query.get("limit"));

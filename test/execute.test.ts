@@ -66,6 +66,31 @@ describe("nextSearchPage", () => {
 });
 
 describe("Job → Search", () => {
+  it("uses the optional query and location per item, including saved workflows and explicit clears", async () => {
+    const saved = { ...SEARCH, location: { mode: "list", value: "Berlin" }, returnAll: false, limit: 1 };
+    const { requests } = await run(
+      [
+        saved,
+        {
+          ...saved,
+          filters: { q: " engineer ", work_model: ["remote"] },
+          locationFilter: { place: { location: { mode: "name", value: "Paris" } } },
+        },
+        { ...saved, filters: { q: "" }, locationFilter: { place: { location: { mode: "list", value: "" } } } },
+        { resource: "job", operation: "search", returnAll: false, limit: 1 },
+      ],
+      searchApi(1),
+    );
+
+    expect(requests).toHaveLength(4);
+    expect(requests[0].body).toMatchObject({ queries: ["nurse"], locations: ["Berlin"] });
+    expect(requests[1].body).toMatchObject({ queries: ["engineer"], locations: ["Paris"], work_models: ["remote"] });
+    for (const { body } of requests.slice(2)) {
+      expect(body).not.toHaveProperty("queries");
+      expect(body).not.toHaveProperty("locations");
+    }
+  });
+
   it("stops a Return All at 100,000 rows and says so, instead of re-reading the last page", async () => {
     const { requests, out, logged } = await run([{ ...SEARCH, returnAll: true }], searchApi(300_000));
 
@@ -217,6 +242,17 @@ describe("Job → Get Many (Feed)", () => {
 });
 
 describe("Job → Get Expired", () => {
+  it("allows Options to set or clear Expired Since and leaves the API default alone when absent", async () => {
+    const expired = { resource: "job", operation: "expired" };
+    const saved = { ...expired, expiredSince: "2026-11-21T00:00:00Z" };
+    const since = "2026-11-22T00:00:00Z";
+    const { requests } = await run(
+      [expired, { ...saved, options: { expiredSince: since } }, { ...saved, options: { expiredSince: "" } }],
+      () => ({ body: { job_ids: [], has_more: false } }),
+    );
+    expect(requests.map((r) => r.query.get("expired_since"))).toEqual([null, since, null]);
+  });
+
   it("reads every page, 10,000 ids at a time", async () => {
     const { requests, out } = await run(
       [{ resource: "job", operation: "expired", expiredSince: "2026-11-22T00:00:00Z" }],

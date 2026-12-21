@@ -37,6 +37,10 @@ Search reaches at most the first 100,000 matches, the deepest the API pages; a R
 writes a warning to the n8n log. Get Many (Feed) has no such limit. Location → Geocode bills each successful
 lookup.
 
+For **Search** and **Jobo Trigger**, use **Filters → Query** for keywords and **Location → Add Location**
+to pick a place or enter its name. For **Get Expired**, set **Options → Expired Since** or leave it out
+to use the last 24 hours.
+
 ### Hiring Signals
 
 A hiring signal is one event at one company, detected from its job postings: a hiring surge, a first job in a
@@ -48,17 +52,17 @@ new country, a leadership search, a new technology, a slowdown. See the
   (`GET /api/companies/{id}/signals`) takes a Jobo company ID and the filters that endpoint takes.
 - Both page up to 200 signals per request and ask for no more than **Limit** still wants. **Return All**
   stops at 1,000 signals, with a warning in the n8n log when more matched.
-- **Sort** is **Detected (Newest Day First)** by default. **Stored (Oldest First)** (`sort=created_asc`)
+- **Options → Sort** is **Detected (Newest Day First)** by default. **Stored (Oldest First)** (`sort=created_asc`)
   returns signals in the order Jobo stored them: with **Created After** set to the `created_at` of the last
   signal a run read, the next run continues exactly where that one stopped.
 - Each item is the signal as returned, plus `summary` (one sentence, as Jobo's dashboard words it),
   `type_label` and `strength_band`.
-- **Jobo Hiring Signal Trigger** polls like the Jobo Trigger: the first run records a starting point,
-  **Minimum Interval** decides how often it calls the API, and at least one narrowing filter is required
-  (signal types, company domains or IDs, countries, sizes, industries, categories, funding stages,
-  functions, roles, seniority, technologies, skills, technology categories, or job countries, regions or
-  cities). **Max Signals per Poll** (default 50, at most 1,000) caps one poll; the rest arrive on the next
-  polls.
+- **Jobo Hiring Signal Trigger** records a starting point on its first run. Under **Polling Options**,
+  **Minimum Interval** controls how often it calls the API. **Max Signals per Poll** caps each poll
+  at 50 signals by default, up to 1,000. Remaining signals arrive on later polls.
+  Choose at least one narrowing filter (signal types, company domains or IDs, countries, sizes,
+  industries, categories, funding stages, functions, roles, seniority, technologies, skills, technology
+  categories, or job countries, regions or cities).
 - The trigger reads the stored order (`sort=created_asc`) and asks only for signals stored after the last one
   it delivered, so each signal is read, and billed, once. Its saved position is that signal's `created_at`
   as the API sent it, microseconds included, plus the API's cursor while more signals are waiting. It needs
@@ -74,6 +78,10 @@ New Jobo and Jobo Trigger nodes are version 2, where Skills is a dropdown. Workf
 Skills stays a free-entry list and every saved parameter means what it did. Everything else new appears in
 both versions.
 
+Workflows saved through 0.7.1 keep their original query, location, expiry, signal sort and polling settings.
+Those old values stay hidden. Adding a setting in the new collections overrides its saved value, even
+when you leave a text field blank. Removing the override restores the old value.
+
 ## Installation
 
 In n8n, go to **Settings → Community nodes → Install**, enter the package name, and confirm:
@@ -88,7 +96,7 @@ Self-hosted n8n only — community nodes cannot be installed on n8n Cloud unless
 
 Post newly discovered remote Rust jobs to Slack, checked hourly:
 
-1. **Jobo Trigger** — leave *Minimum Interval* at **Every Hour**, then under *Filters* set
+1. **Jobo Trigger** — leave **Polling Options → Minimum Interval** at **Every Hour**, then under *Filters* set
    **Query** to `rust engineer` and **Work Model** to `Remote`. The trigger records a
    `discovered_after` watermark, so each run returns only jobs that are new since the last one;
    the first run returns nothing and simply establishes the starting point.

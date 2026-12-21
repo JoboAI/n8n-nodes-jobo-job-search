@@ -89,6 +89,23 @@ export interface SearchParameterValues {
   options?: Raw;
 }
 
+// Read the same inputs for execute (per item) and poll. Only evaluate a
+// legacy expression if the user hasn't supplied a replacement, even a blank.
+export function searchInputs(
+  read: (name: string, fallback: string | Record<string, never>) => unknown,
+): SearchParameterValues {
+  const filters = read("filters", {}) as Raw;
+  const locationFilter = read("locationFilter", {}) as { place?: { location?: unknown } };
+  return {
+    q: filters.q ?? read("q", ""),
+    location: locationFilter.place?.location ?? read("location", ""),
+    filters,
+    exclude: read("exclude", {}) as Raw,
+    companyFilter: read("companyFilter", {}),
+    occupationFilter: read("occupationFilter", {}),
+  };
+}
+
 /** Search filters keyed by `JOB_SEARCH_FILTERS` keys. */
 export function buildSearchFilters(values: SearchParameterValues): JobSearchFilters {
   const f = values.filters ?? {};

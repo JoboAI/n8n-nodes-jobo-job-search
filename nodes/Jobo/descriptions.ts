@@ -39,6 +39,18 @@ type Show = NonNullable<NonNullable<INodeProperties["displayOptions"]>["show"]>;
 /** Version 2 and later. */
 export const V2_AND_LATER = [{ _cnd: { gte: 2 } }];
 
+// n8n drops undeclared parameters when it loads a workflow. Keep the keys
+// saved through 0.7.1 for fallback reads, without showing duplicate controls.
+export function legacyField(name: string, value: INodeProperties["default"], show?: Show): INodeProperties {
+  return {
+    displayName: name,
+    name,
+    type: "hidden",
+    default: value,
+    ...(show ? { displayOptions: { show } } : {}),
+  };
+}
+
 // ── Field builders ───────────────────────────────────────────────────────────
 
 const companyCategories = (name: string): INodeProperties => ({
@@ -139,6 +151,51 @@ const primaryIndustries = (name: string, verb: string): INodeProperties => ({
 
 // ── Search (Jobo › Job › Search, and the trigger) ────────────────────────────
 
+// A resource locator's mode dropdown can collide with a plain collection's
+// controls. Use one optional row, as with the Companies and Occupations pickers.
+export function locationFilter(show: Show): INodeProperties {
+  return {
+    displayName: "Location",
+    name: "locationFilter",
+    type: "fixedCollection",
+    typeOptions: { multipleValues: false },
+    placeholder: "Add Location",
+    default: {},
+    displayOptions: { show },
+    options: [
+      {
+        displayName: "Place",
+        name: "place",
+        values: [
+          {
+            displayName: "Location",
+            name: "location",
+            type: "resourceLocator",
+            default: { mode: "list", value: "" },
+            description:
+              'Only jobs in a city, region or country such as "Berlin, Germany", "California" or "United States". Leave empty to search everywhere.',
+            modes: [
+              {
+                displayName: "From List",
+                name: "list",
+                type: "list",
+                placeholder: "Search for a city or region…",
+                typeOptions: { searchListMethod: "searchLocations", searchable: true },
+              },
+              {
+                displayName: "By Name",
+                name: "name",
+                type: "string",
+                placeholder: 'e.g. "Berlin, Germany" or "Remote"',
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+}
+
 /**
  * The search Filters collection. Version 1 keeps Skills a free-text list —
  * its saved shape — while version 2 makes it a picker. Everything else is
@@ -219,6 +276,15 @@ export function searchFilterOptions(version: 1 | 2, trigger: boolean): INodeProp
             description: "Only jobs the employer posted on or before this time (ISO 8601)",
           } satisfies INodeProperties,
         ]),
+    {
+      displayName: "Query",
+      name: "q",
+      type: "string",
+      default: "",
+      placeholder: "e.g. senior rust engineer",
+      description:
+        'Search job titles and, unless Search Descriptions is off, summaries and skills. Use double quotes for an exact title phrase and "-" to exclude a word (e.g. "data engineer" -senior).',
+    },
     {
       displayName: "Search Descriptions",
       name: "search_description",
@@ -615,6 +681,27 @@ export const MIN_INTERVAL_OPTIONS = [
 ] as const;
 
 export const DEFAULT_MIN_INTERVAL_MINUTES = 60;
+
+const minimumInterval: INodeProperties = {
+  displayName: "Minimum Interval",
+  name: "minIntervalMinutes",
+  type: "options",
+  options: [...MIN_INTERVAL_OPTIONS],
+  default: DEFAULT_MIN_INTERVAL_MINUTES,
+  description:
+    "How often this trigger may call the Jobo API. Defaults to hourly. Earlier Poll Times ticks are skipped without a request. The next poll resumes where the previous one stopped.",
+};
+
+export function pollingOptions(extra: INodeProperties[] = []): INodeProperties {
+  return {
+    displayName: "Polling Options",
+    name: "pollingOptions",
+    type: "collection",
+    placeholder: "Add Option",
+    default: {},
+    options: [...extra, minimumInterval],
+  };
+}
 
 // ── Hiring Signals (Jobo › Hiring Signal, and the signal trigger) ────────────
 

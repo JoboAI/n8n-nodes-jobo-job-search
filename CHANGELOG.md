@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.2
+
+### Fixed
+
+- Moved optional inputs into collections on Jobo and both triggers. Use **Filters → Query** and
+  **Location → Add Location** to narrow a search. Find **Expired Since** and hiring signal **Sort**
+  under **Options** and trigger settings under **Polling Options**.
+- Workflows saved through 0.7.1 keep their original values. Adding a setting overrides the saved value.
+  Removing the override restores it.
+- Shortened the **Return All** hints and corrected the node version in the Jobo and Jobo Trigger metadata.
+
 ## 0.7.1
 
 No change to the nodes.

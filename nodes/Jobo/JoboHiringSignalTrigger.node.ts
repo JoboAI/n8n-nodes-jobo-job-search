@@ -25,9 +25,10 @@ import {
 import { joboClient } from "./transport";
 import {
   DEFAULT_MIN_INTERVAL_MINUTES,
-  MIN_INTERVAL_OPTIONS,
   NARROWING_SIGNAL_FILTER_LABELS,
   SIGNAL_COLLECTIONS,
+  legacyField,
+  pollingOptions,
   signalFilterCollections,
 } from "./descriptions";
 import { ParameterError, TRIGGER_SIGNAL_FILTER_KEYS, buildSignalFilters } from "./params";
@@ -79,28 +80,23 @@ export class JoboHiringSignalTrigger implements INodeType {
     properties: [
       {
         // Built from connector-core's narrowing flags, so the list cannot drift.
-        displayName: `At least one narrowing filter is required: ${NARROWING_LIST}. Every signal delivered is billed at ten times the price of a job: your plan's included signals first, then your wallet, with no per-signal charge on Unlimited. Each signal is read, and billed, once: a poll asks only for signals stored after the last one it delivered, and a poll that finds nothing new costs nothing. Jobo checks at most once per Minimum Interval below, so setting Poll Times faster than that changes nothing.`,
+        displayName: `At least one narrowing filter is required: ${NARROWING_LIST}. Every signal delivered is billed at ten times the price of a job: your plan's included signals first, then your wallet, with no per-signal charge on Unlimited. Each signal is read, and billed, once: a poll asks only for signals stored after the last one it delivered, and a poll that finds nothing new costs nothing. Jobo checks at most once per Minimum Interval in Polling Options (hourly by default), so setting Poll Times faster than that changes nothing.`,
         name: "costNotice",
         type: "notice",
         default: "",
       },
-      {
-        displayName: "Minimum Interval",
-        name: "minIntervalMinutes",
-        type: "options",
-        options: [...MIN_INTERVAL_OPTIONS],
-        default: DEFAULT_MIN_INTERVAL_MINUTES,
-        description:
-          "How often this trigger may actually call the Jobo API. n8n's own Poll Times setting above defaults to every minute; ticks that arrive sooner than this are skipped without a request. New signals are never missed: a poll returns everything stored since the previous one, however long ago that was.",
-      },
-      {
-        displayName: "Max Signals per Poll",
-        name: "maxSignalsPerPoll",
-        type: "number",
-        typeOptions: { minValue: 1, maxValue: MAX_SIGNALS_CEILING },
-        default: DEFAULT_MAX_SIGNALS,
-        description: `The most signals one poll delivers, and so the most it is billed for, up to ${MAX_SIGNALS_CEILING.toLocaleString("en-US")}. Signals arrive in the order Jobo stored them, oldest first; when more are new, the rest arrive on the next polls.`,
-      },
+      legacyField("minIntervalMinutes", DEFAULT_MIN_INTERVAL_MINUTES),
+      legacyField("maxSignalsPerPoll", DEFAULT_MAX_SIGNALS),
+      pollingOptions([
+        {
+          displayName: "Max Signals per Poll",
+          name: "maxSignalsPerPoll",
+          type: "number",
+          typeOptions: { minValue: 1, maxValue: MAX_SIGNALS_CEILING },
+          default: DEFAULT_MAX_SIGNALS,
+          description: `The most signals one poll delivers, and so the most it is billed for, up to ${MAX_SIGNALS_CEILING.toLocaleString("en-US")}. Signals arrive in the order Jobo stored them, oldest first; when more are new, the rest arrive on the next polls.`,
+        },
+      ]),
       // created_after is deliberately absent: the poller owns it, and a
       // user-supplied value would fight the incremental sync.
       ...signalFilterCollections({}, TRIGGER_SIGNAL_FILTER_KEYS),
@@ -165,7 +161,12 @@ export class JoboHiringSignalTrigger implements INodeType {
 
     // The interval the user chose, since n8n's Poll Times defaults to every
     // minute. A skipped tick makes no request and touches no state.
-    const minIntervalMinutes = this.getNodeParameter("minIntervalMinutes", DEFAULT_MIN_INTERVAL_MINUTES) as number;
+    const polling = this.getNodeParameter("pollingOptions", {}) as {
+      minIntervalMinutes?: number;
+      maxSignalsPerPoll?: number;
+    };
+    const minIntervalMinutes =
+      polling.minIntervalMinutes ?? (this.getNodeParameter("minIntervalMinutes", DEFAULT_MIN_INTERVAL_MINUTES) as number);
     const minIntervalSeconds = Math.max(MIN_POLL_INTERVAL_SECONDS, minIntervalMinutes * 60);
     if (shouldSkipPoll(staticData[LAST_POLLED_AT_KEY], minIntervalSeconds, new Date())) {
       this.logger.debug(
@@ -179,7 +180,7 @@ export class JoboHiringSignalTrigger implements INodeType {
     // must still wait out its interval rather than call the API every minute.
     staticData[LAST_POLLED_AT_KEY] = new Date().toISOString();
 
-    const requested = Number(this.getNodeParameter("maxSignalsPerPoll", DEFAULT_MAX_SIGNALS));
+    const requested = Number(polling.maxSignalsPerPoll ?? this.getNodeParameter("maxSignalsPerPoll", DEFAULT_MAX_SIGNALS));
     const maxSignals = Math.min(MAX_SIGNALS_CEILING, Math.max(1, Math.floor(requested) || DEFAULT_MAX_SIGNALS));
 
     try {

@@ -24,18 +24,19 @@ import {
 
 import { joboClient } from "./transport";
 import { listSearch, loadOptions } from "./methods";
-// Minimum Interval: see MIN_INTERVAL_OPTIONS for why the trigger has its own.
 import {
   DEFAULT_MIN_INTERVAL_MINUTES,
-  MIN_INTERVAL_OPTIONS,
   V2_AND_LATER,
   companyFilter,
+  legacyField,
+  locationFilter,
   occupationFilter,
+  pollingOptions,
   searchExcludeOptions,
   searchFilterOptions,
   searchOutputOptions,
 } from "./descriptions";
-import { buildSearchFilters, includeFields } from "./params";
+import { buildSearchFilters, includeFields, searchInputs } from "./params";
 
 /**
  * "Fetch Test Event" preview window. n8n discards workflow static data for
@@ -78,54 +79,15 @@ export class JoboTrigger implements INodeType {
         // The filter names here are exactly connector-core's
         // NARROWING_FILTER_KEYS — keep the two in sync.
         displayName:
-          "At least one narrowing filter is required: Query, Location, Companies, Occupations, Sources, Skills, Industries, Job Categories or Job Subcategories. Each job a poll returns is billed: your plan's included jobs first, then the pay-as-you-go rate, with no per-job charge on Unlimited. A poll that finds nothing new costs nothing once the newest matching job is more than five minutes old. Right after new jobs arrive, the next poll reads again, and bills, the matching jobs indexed in the minute up to the newest one, without emitting them twice. Jobo checks at most once per Minimum Interval below, so setting Poll Times faster than that changes nothing.",
+          "At least one narrowing filter is required: Query, Location, Companies, Occupations, Sources, Skills, Industries, Job Categories or Job Subcategories. Each job a poll returns is billed: your plan's included jobs first, then the pay-as-you-go rate, with no per-job charge on Unlimited. A poll that finds nothing new costs nothing once the newest matching job is more than five minutes old. Right after new jobs arrive, the next poll reads again, and bills, the matching jobs indexed in the minute up to the newest one, without emitting them twice. Jobo checks at most once per Minimum Interval in Polling Options (hourly by default), so setting Poll Times faster than that changes nothing.",
         name: "costNotice",
         type: "notice",
         default: "",
       },
-      {
-        displayName: "Minimum Interval",
-        name: "minIntervalMinutes",
-        type: "options",
-        options: [...MIN_INTERVAL_OPTIONS],
-        default: DEFAULT_MIN_INTERVAL_MINUTES,
-        description:
-          "How often this trigger may actually call the Jobo API. n8n's own Poll Times setting above defaults to every minute; ticks that arrive sooner than this are skipped without a request. New jobs are never missed — a poll returns everything indexed since the previous one, however long ago that was.",
-      },
-      {
-        displayName: "Query",
-        name: "q",
-        type: "string",
-        default: "",
-        placeholder: "e.g. senior rust engineer",
-        description:
-          'Free-text search across job title and, unless Search Descriptions is off, the summary and skills. Wrap a phrase in double quotes for an exact title match; prefix a word with "-" to exclude it.',
-      },
-      // Top-level rather than inside the Filters collection, matching the Jobo
-      // node: a resourceLocator inside a `collection` renders inconsistently
-      // across n8n versions.
-      {
-        displayName: "Location",
-        name: "location",
-        type: "resourceLocator",
-        default: { mode: "list", value: "" },
-        description: "Only jobs in this location. Leave empty to match everywhere.",
-        modes: [
-          {
-            displayName: "From List",
-            name: "list",
-            type: "list",
-            placeholder: "Search for a city or region…",
-            typeOptions: { searchListMethod: "searchLocations", searchable: true },
-          },
-          {
-            displayName: "By Name",
-            name: "name",
-            type: "string",
-            placeholder: 'e.g. "Berlin, Germany" or "Remote"',
-          },
-        ],
-      },
+      legacyField("minIntervalMinutes", DEFAULT_MIN_INTERVAL_MINUTES),
+      pollingOptions(),
+      legacyField("q", ""),
+      legacyField("location", { mode: "list", value: "" }),
       // discovered_after / discovered_before are deliberately absent: the poll
       // watermark owns discovered_after, and a user-supplied value would fight
       // the incremental sync. Sort is absent for the same reason: polls walk
@@ -148,6 +110,7 @@ export class JoboTrigger implements INodeType {
         displayOptions: { show: { "@version": V2_AND_LATER } },
         options: searchFilterOptions(2, true),
       },
+      locationFilter({}),
       companyFilter({}),
       occupationFilter({}),
       {
@@ -181,12 +144,7 @@ export class JoboTrigger implements INodeType {
 
     const options = this.getNodeParameter("options", {}) as Record<string, unknown>;
     const filters: JobSearchFilters = buildSearchFilters({
-      q: this.getNodeParameter("q", ""),
-      location: this.getNodeParameter("location", ""),
-      filters: this.getNodeParameter("filters", {}) as Record<string, unknown>,
-      exclude: this.getNodeParameter("exclude", {}) as Record<string, unknown>,
-      companyFilter: this.getNodeParameter("companyFilter", {}),
-      occupationFilter: this.getNodeParameter("occupationFilter", {}),
+      ...searchInputs((name, fallback) => this.getNodeParameter(name, fallback)),
       // No sort here: the poller owns the order.
       options: { description_format: options.description_format },
     });
@@ -250,10 +208,9 @@ export class JoboTrigger implements INodeType {
     // Enforce the interval the user actually chose, since n8n's Poll Times
     // dropdown is injected by the host and defaults to every minute. A skipped
     // tick makes no HTTP call and touches no state.
-    const minIntervalMinutes = this.getNodeParameter(
-      "minIntervalMinutes",
-      DEFAULT_MIN_INTERVAL_MINUTES,
-    ) as number;
+    const polling = this.getNodeParameter("pollingOptions", {}) as { minIntervalMinutes?: number };
+    const minIntervalMinutes =
+      polling.minIntervalMinutes ?? (this.getNodeParameter("minIntervalMinutes", DEFAULT_MIN_INTERVAL_MINUTES) as number);
     const minIntervalSeconds = Math.max(
       MIN_POLL_INTERVAL_SECONDS,
       minIntervalMinutes * 60,

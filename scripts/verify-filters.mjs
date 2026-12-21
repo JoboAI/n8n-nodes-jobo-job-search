@@ -45,13 +45,9 @@ const searchKeys = contract.search_filters.map((f) => f.key);
 const feedKeys = contract.feed_filter_keys;
 const { enums } = contract;
 
-/**
- * Filters that live outside the collections: top-level fields and the
- * include / exclude fixedCollections of resource locators.
- */
+/** Resource locators in fixedCollections. Hidden legacy fields don't expose filters. */
 const TOP_LEVEL_SEARCH = {
-  q: "q",
-  location: "location",
+  locationFilter: ["location"],
   companyFilter: ["companies", "exclude_companies"],
   occupationFilter: ["occupation_ids", "exclude_occupation_ids"],
 };
@@ -90,9 +86,8 @@ function optionValues(options, name) {
 function exposedSearchKeys(properties) {
   const keys = new Set();
   for (const p of properties) {
-    const mapped = TOP_LEVEL_SEARCH[p.name];
-    if (typeof mapped === "string") keys.add(mapped);
-    else if (Array.isArray(mapped)) mapped.forEach((k) => keys.add(k));
+    if (p.type !== "fixedCollection") continue;
+    for (const key of TOP_LEVEL_SEARCH[p.name] ?? []) keys.add(key);
   }
   for (const name of ["filters", "exclude", "options"]) {
     for (const option of collectionOptions(properties, name)) keys.add(option.name);
