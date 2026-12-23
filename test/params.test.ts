@@ -15,6 +15,7 @@ describe("search parameters", () => {
         work_model: ["remote"],
         skills: ["Rust", "Kubernetes"],
         industries: ["Software Development"],
+        company_is_agency: "",
         min_salary_usd: 0,
         max_salary_usd: 150000,
         search_description: false,
@@ -76,6 +77,14 @@ describe("search parameters", () => {
       sort: "discovered_desc",
       description_format: "html",
     });
+  });
+
+  it("sends Agency Jobs for Exclude and Only, and nothing for Include", () => {
+    const body = (value: unknown) => toJobSearchBody(buildSearchFilters({ filters: { company_is_agency: value } }));
+    expect(body("false")).toEqual({ company_is_agency: false });
+    expect(body("true")).toEqual({ company_is_agency: true });
+    expect(body(false)).toEqual({ company_is_agency: false });
+    expect(body("")).toEqual({});
   });
 
   it("splits a comma-separated string an AI agent passes for a list field", () => {

@@ -196,6 +196,22 @@ export function locationFilter(show: Show): INodeProperties {
   };
 }
 
+/** Agency Jobs, on search and the feed: strings, because an n8n boolean has no "not set". */
+function agencyJobs(): INodeProperties {
+  return {
+    displayName: "Agency Jobs",
+    name: "company_is_agency",
+    type: "options",
+    options: [
+      { name: "Include", value: "" },
+      { name: "Exclude", value: "false", description: "Leave out jobs recruitment and staffing agencies post" },
+      { name: "Only", value: "true", description: "Only jobs recruitment and staffing agencies post" },
+    ],
+    default: "",
+    description: "Whether to keep, leave out, or only return jobs posted by staffing agencies",
+  };
+}
+
 /**
  * The search Filters collection. Version 1 keeps Skills a free-text list —
  * its saved shape — while version 2 makes it a picker. Everything else is
@@ -203,6 +219,7 @@ export function locationFilter(show: Show): INodeProperties {
  */
 export function searchFilterOptions(version: 1 | 2, trigger: boolean): INodeProperties[] {
   const options: INodeProperties[] = [
+    agencyJobs(),
     companyCategories("company_categories"),
     ...(trigger
       ? []
@@ -476,18 +493,7 @@ export function searchOutputOptions(trigger: boolean): INodeProperties[] {
 /** Feed Filters: option names are `JOB_FEED_FILTER_KEYS`. */
 export function feedFilterOptions(): INodeProperties[] {
   return [
-    {
-      displayName: "Agency Jobs",
-      name: "company_is_agency",
-      type: "options",
-      options: [
-        { name: "Include", value: "" },
-        { name: "Exclude", value: "false", description: "Leave out jobs recruitment and staffing agencies post" },
-        { name: "Only", value: "true", description: "Only jobs recruitment and staffing agencies post" },
-      ],
-      default: "",
-      description: "Whether to keep, leave out, or only return jobs posted by staffing agencies",
-    },
+    agencyJobs(),
     companyCategories("company_categories"),
     primaryIndustries("company_primary_industries", "Only"),
     companyRevenues("company_revenues", "Only"),

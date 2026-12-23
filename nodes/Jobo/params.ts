@@ -106,6 +106,13 @@ export function searchInputs(
   };
 }
 
+/** Agency Jobs: "true" / "false" from the dropdown, or a boolean from an expression. */
+function agencyJobs(value: unknown): boolean | undefined {
+  if (value === true || value === "true") return true;
+  if (value === false || value === "false") return false;
+  return undefined;
+}
+
 /** Search filters keyed by `JOB_SEARCH_FILTERS` keys. */
 export function buildSearchFilters(values: SearchParameterValues): JobSearchFilters {
   const f = values.filters ?? {};
@@ -128,6 +135,7 @@ export function buildSearchFilters(values: SearchParameterValues): JobSearchFilt
     exclude_industries: toList(x.exclude_industries),
     company_categories: toList(f.company_categories),
     exclude_company_categories: toList(x.exclude_company_categories),
+    company_is_agency: agencyJobs(f.company_is_agency),
     job_categories: toList(f.job_categories),
     exclude_job_categories: toList(x.exclude_job_categories),
     job_subcategories: toList(f.job_subcategories),
@@ -255,7 +263,7 @@ export function buildFeedParams(values: FeedParameterValues): JobFeedParams {
     company_categories: pair(toList(f.company_categories), toList(x.company_categories)),
     company_sizes: pair(toList(f.company_sizes), toList(x.company_sizes)),
     company_revenues: pair(toList(f.company_revenues), toList(x.company_revenues)),
-    company_is_agency: f.company_is_agency === "true" ? true : f.company_is_agency === "false" ? false : undefined,
+    company_is_agency: agencyJobs(f.company_is_agency),
     posted_after: date(f.posted_after),
     include_reactivated: f.include_reactivated === true ? true : undefined,
     description_format: descriptionFormat(o.description_format),
