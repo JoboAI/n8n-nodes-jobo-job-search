@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0
 
 - **Agency Jobs** filter on search and Jobo Trigger: leave out jobs posted by recruitment and staffing
   agencies, or return only those. Get Many (Feed) already had it. Requires `@jobo-ai/connector-core` 0.9.0
