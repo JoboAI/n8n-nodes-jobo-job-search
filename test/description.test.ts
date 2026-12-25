@@ -3,14 +3,17 @@ import type { INodeProperties, INodePropertyCollection } from "n8n-workflow";
 
 import { Jobo } from "../nodes/Jobo/Jobo.node";
 import { JoboTrigger } from "../nodes/Jobo/JoboTrigger.node";
+import { JoboWebhookTrigger } from "../nodes/Jobo/JoboWebhookTrigger.node";
 import { JoboHiringSignalTrigger } from "../nodes/Jobo/JoboHiringSignalTrigger.node";
 import joboCodex from "../nodes/Jobo/Jobo.node.json";
 import triggerCodex from "../nodes/Jobo/JoboTrigger.node.json";
+import webhookCodex from "../nodes/Jobo/JoboWebhookTrigger.node.json";
 import signalCodex from "../nodes/Jobo/JoboHiringSignalTrigger.node.json";
 
 const nodes = [
   { node: new Jobo(), codex: joboCodex, fields: ["q", "location", "expiredSince", "signalSort"] },
   { node: new JoboTrigger(), codex: triggerCodex, fields: ["q", "location", "minIntervalMinutes"] },
+  { node: new JoboWebhookTrigger(), codex: webhookCodex, fields: [] },
   { node: new JoboHiringSignalTrigger(), codex: signalCodex, fields: ["minIntervalMinutes", "maxSignalsPerPoll"] },
 ];
 

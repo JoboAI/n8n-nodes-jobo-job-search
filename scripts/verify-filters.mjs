@@ -196,6 +196,8 @@ const trigger = new JoboTrigger();
 for (const version of [].concat(trigger.description.version)) {
   checkSearchSurface(`trigger v${version}`, visible(trigger, version, {}), { trigger: true });
 }
+const { JoboWebhookTrigger } = require(join(root, "dist", "nodes", "Jobo", "JoboWebhookTrigger.node.js"));
+checkSearchSurface("webhook trigger", visible(new JoboWebhookTrigger(), 1, {}), { trigger: true });
 
 // ── Hiring Signals (contracts/signals.json, from HIRING_SIGNAL_FILTERS) ──────
 const signalsPath = join(root, "..", "contracts", "signals.json");

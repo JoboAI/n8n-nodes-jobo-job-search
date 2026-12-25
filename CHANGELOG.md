@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.0
+
+- **Jobo Webhook Trigger**: starts the workflow within minutes of a matching job being indexed. Activating the
+  workflow registers its webhook with Jobo and deactivating it removes it. **Listen for test event** delivers three
+  real jobs. **Max Jobs per Day** caps the spend, and each job is billed once per 30 days. Needs a public HTTPS
+  address; Jobo Trigger still polls for an n8n without one.
+- Requires `@jobo-ai/connector-core` 0.10.0 (inlined at build time), and an API that has `/api/webhooks`.
+
 ## 0.8.0
 
 - **Agency Jobs** filter on search and Jobo Trigger: leave out jobs posted by recruitment and staffing

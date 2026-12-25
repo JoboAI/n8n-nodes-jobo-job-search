@@ -115,6 +115,22 @@ export function pollContext(opts: {
   return { ctx: ctx as never, requests, logged, staticData };
 }
 
+/** Fake `IHookFunctions` for one webhook node: its settings, its URL and its static data. */
+export function hookContext(opts: {
+  params: Record<string, unknown>;
+  handler: Handler;
+  mode?: "manual" | "trigger";
+  staticData?: Record<string, unknown>;
+  url?: string;
+}) {
+  const fake = pollContext(opts);
+  Object.assign(fake.ctx, {
+    getNodeWebhookUrl: () => opts.url ?? "https://n8n.example.com/webhook/abc",
+    getWorkflow: () => ({ id: "1", name: "Nurses to Slack", active: true }),
+  });
+  return fake;
+}
+
 /** A job as the API returns it, trimmed to what the nodes read. */
 export function job(id: string, createdAt = "2026-11-23T10:00:00Z") {
   return { id, title: `Job ${id}`, created_at: createdAt };

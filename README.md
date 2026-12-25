@@ -12,6 +12,8 @@ Three-minute walkthrough, from install to a published workflow: [youtu.be/rvhYpx
 **Jobo** — Job (Search, Get, Get Many/Feed, Get Expired), Company (Get), Hiring Signal (Get Many, Get Many
 for Company), Location (Geocode).
 
+**Jobo Webhook Trigger** — receives new matching jobs from Jobo within minutes; registers its own webhook.
+
 **Jobo Trigger** — polls for newly indexed jobs matching your filters.
 
 **Jobo Hiring Signal Trigger** — polls for new hiring signals matching your filters.
@@ -104,6 +106,14 @@ Post newly discovered remote Rust jobs to Slack, checked hourly:
 
 At least one narrowing filter (query, location, companies, occupations, sources, skills, industries, job
 categories or job subcategories) is required on the trigger. Without one it matches every job Jobo indexes and fails loudly rather than running up a bill.
+
+## Jobo Webhook Trigger
+
+The same filters without polling. Activating the workflow registers a webhook with your API key and deactivating it
+removes it, so there is no URL to copy. New jobs arrive within a few minutes, up to 25 per execution, each billed
+once per 30 days. **Max Jobs per Day** caps the spend, and **Listen for test event** sends three real jobs at once.
+
+Your n8n needs a public HTTPS address on port 443 (`WEBHOOK_URL`). Without one, use Jobo Trigger.
 
 ## Poll Times vs Minimum Interval
 

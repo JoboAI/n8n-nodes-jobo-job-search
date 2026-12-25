@@ -1,4 +1,10 @@
-import { sleep, type IExecuteFunctions, type ILoadOptionsFunctions, type IPollFunctions } from "n8n-workflow";
+import {
+  sleep,
+  type IExecuteFunctions,
+  type IHookFunctions,
+  type ILoadOptionsFunctions,
+  type IPollFunctions,
+} from "n8n-workflow";
 import {
   JoboClient,
   type RetryOverrides,
@@ -7,7 +13,7 @@ import {
   type TransportResponse,
 } from "@jobo-ai/connector-core";
 
-type JoboFunctions = IExecuteFunctions | IPollFunctions | ILoadOptionsFunctions;
+type JoboFunctions = IExecuteFunctions | IPollFunctions | IHookFunctions | ILoadOptionsFunctions;
 
 interface JoboClientOverrides {
   /** Merged over the defaults. `sleep` is always supplied here. */
