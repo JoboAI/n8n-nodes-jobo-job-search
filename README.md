@@ -5,7 +5,10 @@ collected from employer career sites and 200+ applicant tracking systems.
 
 Full setup and filter docs: [jobo.world/docs/connectors/n8n](https://jobo.world/docs/connectors/n8n).
 
-Three-minute walkthrough, from install to a published workflow: [youtu.be/rvhYpxUqDkQ](https://youtu.be/rvhYpxUqDkQ).
+Four-minute video, from install to a published workflow: [How to send new jobs to Slack with n8n](https://youtu.be/L7j_5C9gwSY).
+Three more videos build a full workflow each: [rank new jobs against a CV](https://youtu.be/-6TqrVQWlGE),
+[draft sales emails from hiring signals](https://youtu.be/cHaWDsYwlNI) and
+[write a weekly portfolio hiring note](https://youtu.be/eH7igEexQfg).
 
 ## Nodes
 
