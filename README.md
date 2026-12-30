@@ -136,7 +136,7 @@ polling more often costs no more.
 
 ## Credentials
 
-One field: your Jobo API key (`jbe_live_…` or `jbe_test_…`), from
+One field: your Jobo API key (`jbe_live_…`), from
 [enterprise.jobo.world/api-keys](https://enterprise.jobo.world/api-keys?src=n8n). No Jobo account yet?
 [Sign up free](https://enterprise.jobo.world/register?src=n8n) first — the $5 free starting balance is
 enough to try the node. The credential test issues a
