@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.1
+
+No change to the nodes.
+
+### Docs
+
+- The README links four video tutorials, each building a full workflow.
+
 ## 0.8.0
 
 - **Agency Jobs** filter on search and Jobo Trigger: leave out jobs posted by recruitment and staffing
